@@ -77,7 +77,7 @@ button{background:white;color:#132438;font:600 15px system-ui;border:0;padding:1
   }
   try{
     let meta;
-    try{meta=JSON.parse(new TextDecoder().decode(await read('7af2c7595a7d4475a8088481')));}
+    try{meta=JSON.parse(new TextDecoder().decode(await read('b767568e973d103fc285fbcc')));}
     catch(e){if(e.name==='OperationError')return invalid();throw e;}
     unlocked=true;total=meta.assets.reduce((s,a)=>s+a.size,0);
     title.textContent='Factory 01';document.querySelector('#caption').textContent='CVR · Private walkthrough';

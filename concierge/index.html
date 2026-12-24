@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#091521">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; img-src 'self' data: blob:; connect-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; object-src 'none'; frame-src 'self'">
+<title>Private walkthrough</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;background:#08131f;color:#f7f9fb;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{height:100%;position:relative;background:radial-gradient(ellipse at 60% 28%,#24425a,#08131f 80%);display:flex;align-items:flex-end;padding:clamp(28px,7vw,114px);isolation:isolate;overflow:hidden}
+main::before,main::after{position:absolute;content:"";inset:0;z-index:-1}
+main::before{background:var(--cover,none) center 46%/cover no-repeat}
+main::after{background:linear-gradient(90deg,#021020dc,#09162565 57%,#09162520),linear-gradient(transparent 38%,#06101dd6)}
+section{max-width:590px;width:100%}
+h1{font-size:clamp(32px,5vw,70px);letter-spacing:-.045em;line-height:1.05;margin:0 0 16px;font-weight:620}
+small{color:#ffd3a4;font-weight:600;text-transform:uppercase;letter-spacing:.2em;font-size:13px;display:block;margin-bottom:23px}
+p{line-height:1.55;color:#f1f5fa;max-width:440px;margin:0 0 12px}
+progress{width:min(100%,320px);height:4px;border:0;appearance:none;background:#ffffff40;display:block}
+progress::-webkit-progress-bar{background:#ffffff40}
+progress::-webkit-progress-value{background:#ffbd84;transition:width .2s}
+progress::-moz-progress-bar{background:#ffbd84}
+button{background:white;color:#132438;font:600 15px system-ui;border:0;padding:12px 22px;border-radius:30px;cursor:pointer;margin-top:12px}
+[hidden]{display:none!important}
+</style></head>
+<body><main><section aria-live="polite"><small id="caption">Private walkthrough</small><h1 id="title">Opening tour</h1>
+<p id="message">Checking your invitation…</p><progress max="100" value="0" aria-label="Opening walkthrough"></progress><button hidden type="button">Try again</button>
+<noscript>Enable JavaScript to open the walkthrough.</noscript></section></main>
+<script>
+(async function openWalkthrough(){
+  'use strict';
+  const title=document.querySelector('h1'), note=document.querySelector('p'), bar=document.querySelector('progress'),retry=document.querySelector('button');
+  const failed=(heading,message,again=false)=>{
+    title.textContent=heading;note.textContent=message;bar.hidden=true;retry.hidden=!again;retry.onclick=()=>location.reload();
+  };
+  const invalid=()=>failed('Invitation required','Open the complete private link from your host, including the part after the # sign.');
+  const code=location.hash.slice(1);
+  if(!/^[A-Za-z0-9_-]{43}$/.test(code))return invalid();
+  if(!window.isSecureContext||!window.crypto?.subtle||!window.DecompressionStream)
+    return failed('Browser update needed','Open the complete link in a current version of Chrome, Edge, Firefox or Safari.');
+  const aes=crypto.subtle,enc=new TextEncoder();
+  const raw=Uint8Array.from(atob(code.replaceAll('-','+').replaceAll('_','/')+'='),c=>c.charCodeAt(0));
+  const key=await aes.importKey('raw',raw,{name:'AES-GCM'},false,['decrypt']);
+  raw.fill(0);
+  let total=1,downloaded=0,unlocked=false;
+  async function read(name){
+    let block;
+    for(let pass=0;pass<2;pass++){
+      let partial=0;
+      const controller=new AbortController();
+      let timer;
+      const keepAlive=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),35000)};
+      try{
+        keepAlive();
+        const r=await fetch('media/'+name+'.bin',{signal:controller.signal,referrerPolicy:'no-referrer',credentials:'omit',redirect:'error',cache:pass?'reload':'default'});
+        if(!r.ok||!r.body)throw Error('Missing data');
+        const stream=r.body.getReader(),chunks=[];
+        for(;;){
+          const {done,value}=await stream.read();if(done)break;
+          keepAlive();chunks.push(value);partial+=value.byteLength;
+          if(unlocked){
+            downloaded+=value.byteLength;
+            const pct=Math.min(100,Math.floor(100*downloaded/total));
+            if(pct!==bar.value){bar.value=pct;note.textContent='Loading 3D tour · '+pct+'%';}
+          }
+        }
+        block=new Uint8Array(await new Blob(chunks).arrayBuffer());break;
+      }catch(e){
+        controller.abort();if(unlocked)downloaded-=partial;
+        if(pass)throw e;
+      }finally{clearTimeout(timer);}
+    }
+    return aes.decrypt({name:'AES-GCM',iv:block.subarray(0,12),additionalData:enc.encode(name)},key,block.subarray(12));
+  }
+  try{
+    let meta;
+    try{meta=JSON.parse(new TextDecoder().decode(await read('ceb16a8fe5c8acddc46a83b8')));}
+    catch(e){if(e.name==='OperationError')return invalid();throw e;}
+    unlocked=true;total=meta.assets.reduce((s,a)=>s+a.size,0);
+    title.textContent='Factory 01';document.querySelector('#caption').textContent='CVR Concierge';
+    note.textContent='Loading 3D tour…';
+    const parts=[];let html=meta.html,cursor=0;
+    async function asset(){
+      while(cursor<meta.assets.length){
+        const a=meta.assets[cursor++],content=await read(a.name);
+        if(Number.isInteger(a.part)){parts[a.part]=content;continue;}
+        const uri=URL.createObjectURL(new Blob([content],{type:a.type}));
+        if(a.cover)document.querySelector('main').style.setProperty('--cover','url("'+uri+'")');
+        html=html.replaceAll(a.path,uri);
+      }
+    }
+    await Promise.all(Array.from({length:5},asset));
+    note.textContent='Preparing materials…';
+    const decoded=new Blob(parts).stream().pipeThrough(new DecompressionStream('gzip'));
+    const scene=await new Response(decoded).text();
+    document.open();document.write(html);document.close();
+    const frame=document.getElementById('scene');
+    // Parse the trusted export directly. A 32 MiB srcdoc attribute would
+    // duplicate the whole scene in DOM snapshots and accessibility tools.
+    function render(){
+      const target=frame.contentDocument;
+      target.open();target.write(scene);target.close();
+    }
+    frame.addEventListener('retryScene',()=>{
+      frame.addEventListener('load',render,{once:true});
+      frame.src='about:blank';
+    });
+    render();
+  }catch{
+    failed('Couldn’t open the tour','Check your internet connection and try again. If the link was replaced, ask your host for the latest invitation.',true);
+  }
+})();
+</script></body></html>

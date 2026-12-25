@@ -115,7 +115,7 @@ input::placeholder{color:#b5c2cf}
   }
   try{
     let meta;
-    try{meta=JSON.parse(new TextDecoder().decode(await read('718fbfc20b0e5baaa55a57d8')));}
+    try{meta=JSON.parse(new TextDecoder().decode(await read('79c9f7c96633380c17b33fe5')));}
     catch(e){if(e.name==='OperationError')return mismatch();throw e;}
     unlocked=true;total=meta.assets.reduce((s,a)=>s+a.size,0);
     title.textContent='Factory 01';document.querySelector('#caption').textContent='CVR Concierge';
